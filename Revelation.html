@@ -1,0 +1,121 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Revelation • Hidden Words</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:780px;padding:18px 8px;text-align:center;background:linear-gradient(#fce5ec,transparent 320px),#fffaf5;color:#402640;font:16px system-ui;min-height:100vh}h1{font: bold clamp(34px,8vw,50px) Georgia;margin:4px}small{letter-spacing:3px;font-weight:bold;color:#93265a}button,select{font:bold 15px system-ui;border:none;border-radius:10px;padding:11px;background:#f4e5ed;color:inherit;cursor:pointer;touch-action:manipulation}button:hover{filter:brightness(.94)}.on,#check{background:#852153;color:white}nav{margin:16px auto}section{background:white;border:1px solid #efdce4;border-radius:22px;padding:14px 6px;box-shadow:0 6px 22px #6930500a}#hint{color:#8e2557;margin:8px auto;max-width:450px}.line,.word,.keys{display:flex;justify-content:center;gap:3px}.line{flex-wrap:wrap;gap:8px 15px;margin:12px auto}.word b{display:grid;place-items:center;width:min(6vw,38px);aspect-ratio: .86;border-radius:6px;background:#fff9f5;box-shadow:inset 0 0 0 1px #dccbd6;font-size:clamp(14px,4vw,21px)}.word .cursor{box-shadow:inset 0 0 0 2px #b92970;background:#ffe4ef}.g,.y,.x{color:white!important;box-shadow:none!important}.g{background:#207362!important}.y{background:#a86206!important}.x{background:#746e80!important}i{display:inline-block;width:12px;height:12px;border-radius:4px}footer{font-size:13px;margin:16px 0}#old{max-height:24vh;overflow:auto}#old .word b{width:min(5.6vw,26px);font-size:14px}#old .line{border-bottom:1px solid #eee;padding-bottom:10px}.keys button{padding:0;width:9.4%;max-width:51px;height:46px;font-size:17px}.keys{margin:5px auto}#msg{margin:8px 0;font-weight:600}#check{width:52%}details{margin:16px auto;max-width:475px;line-height:1.55}summary{cursor:pointer}#end{font: bold 24px Georgia;margin:12px}
+</style>
+<small>✦ &nbsp; HIDDEN WORDS &nbsp; ✦</small><h1>Revelation</h1>
+<nav><button id=daily>Daily puzzle</button> <button id=practice>Practice</button> <select id=pick aria-label="Practice puzzle"></select></nav>
+<section><strong id=label></strong> · <button id=clue>✧ Hint</button><div id=hint></div><div id=old></div><div id=board></div><div id=msg role=status></div><div id=end></div><div id=results hidden style="margin:14px auto"><div id=streak style="margin:10px"></div><button class=on id=share>Share my results</button> <button id=copy>Copy</button><div id=notice role=status></div><textarea hidden readonly id=manual aria-label="Results to copy" style="width:95%;height:160px"></textarea></div><button id=replay hidden>Play again</button> <button id=next hidden>Next puzzle →</button></section>
+<footer><i class=g></i> Correct spot　<i class=y></i> Elsewhere　<i class=x></i> No match left</footer>
+<div id=controls><div id=keyboard></div><button id=erase aria-label="Delete letter">⌫ Delete</button> <button id=check>Check guess</button></div>
+<details><summary>How to play</summary>Guess the Revelation word or phrase in six tries. Type any letters to fill the tiles. Spaces are automatic. Green letters stay in place. Gold means the letter belongs somewhere else, even in another word. Grey means there are no more copies to match. Use Hint for a clue and again for initials. Scroll through earlier guesses above the tiles.</details>
+<script>
+const data=`Tree of Life|Its leaves bring healing to the nations.
+Twelve Blessings|A dozen gifts of favour.
+Eternal Life|A gift that continues forever.
+New Heaven and New Earth|What John saw after the first creation passed away.
+No more death|A promise made alongside the end of mourning and pain.
+Alpha and Omega|The first and last letters of the Greek alphabet.
+Seven Stars|Held in the right hand, these represent angels of the churches.
+Seven Golden Lampstands|These represent the churches John writes to.
+Great Prostitute|The woman seated on many waters.
+Seventh Trumpet|At its sound, voices announce the kingdom of our Lord.
+Babylon|The city whose fall the merchants mourn.
+Seven Seals|What keeps the scroll closed?
+Seven Trumpets|What instruments did the angels receive, and how many were there?
+Seven Bowls|These vessels hold the wrath of God.
+Salvation|What the multitude attributes to God and the Lamb.
+Beast from the earth|It has two horns like a lamb but speaks like a dragon.
+Beast from the sea|It rises from the water with ten horns and seven heads.
+Dragon|The ancient serpent who fights Michael and his angels.
+Second death|Another name for the lake of fire.
+Book of Life|A record of names opened at the judgement.
+Sun moon and stars|Three kinds of heavenly lights affected by the fourth trumpet.
+Four living creatures|Around the throne, they never stop saying “Holy”.
+Sea of glass|Something like crystal stretches before the throne.`.split('\n').map(s=>s.split('|'))
+const $=id=>document.getElementById(id), day=new Date(Date.now()+7200000).toISOString().slice(0,10),today=((Date.parse(day)-Date.parse('2026-12-22'))/86400000%23+23)%23
+let n,isDaily,answer,target,state,draft,locked,done,key
+const cache={}
+data.forEach((_,i)=>$('pick').add(new Option('# '+(i+1),i)))
+function start(i,d=false){
+n=i;isDaily=d;key=(i===12?"rvPlural":"rvHidden2")+(d?day:'p'+i);answer=data[i][0].toUpperCase();target=answer.replaceAll(' ','')
+state=cache[key]||{tries:[],hint:0};try{state=JSON.parse(localStorage.getItem(key))||state}catch{}
+$('daily').className=d?'on':'';$('practice').className=d?'':'on';$('pick').hidden=d;$('pick').value=i;refresh()
+}
+function score(s){
+let pool=[...target],r=pool.map((c,i)=>{if(s[i]===c){pool[i]='';return 'g'}return 'x'})
+return r.map((v,i)=>{let j=pool.indexOf(s[i]);if(v==='x'&&j>=0){pool[j]='';return 'y'}return v})
+}
+function tiles(s,r,pos=-1){
+let i=0;return '<div class=line>'+answer.split(' ').map(w=>'<div class=word>'+[...w].map(()=>'<b class="'+(i===pos?'cursor':r[i]||'')+'">'+(s[i++]||'')+'</b>').join('')+'</div>').join('')+'</div>'
+}
+
+function streakCount(){
+ let count=0
+ for(let j=0;j<10000;j++){
+  let date=new Date(Date.parse(day)-86400000*j).toISOString().slice(0,10)
+  let i=(today-j%23+23)%23,k=(i===12?'rvPlural':'rvHidden2')+date
+  let previous=cache[k]
+  try{previous=previous||JSON.parse(localStorage.getItem(k))}catch{}
+  if(!previous?.tries?.includes(data[i][0].toUpperCase().replaceAll(' ','')))break
+  count++
+ }
+ return count
+}
+function resultText(){
+ const win=state.tries.includes(target)
+ const title=isDaily?'📅 '+new Date(day).toLocaleDateString('en-GB',{day:'numeric',month:'long',timeZone:'UTC'}):'Practice #'+(n+1)
+ const rows=state.tries.map(s=>{
+  let colors=score(s).map(v=>({g:'🟩',y:'🟨',x:'⬜'}[v]))
+  return answer.split(' ').map(w=>colors.splice(0,w.length).join('')).join(' ')
+ })
+ return ['🌸 My DezHeaven Challenge','Daily Revelation Wordle',title,win?'🏆 Solved in '+state.tries.length+'/6 attempts':'Finished • X/6','',...rows,...(isDaily&&win?['','🔥 '+streakCount()+'-day streak']:[])].join('\n').replace('1/6 attempts','1 attempt (1/6)')
+}
+async function copyResult(){
+ let value=resultText()
+ try{await navigator.clipboard.writeText(value);$('notice').textContent='Copied! Paste into your cell chat.'}
+ catch{$('manual').hidden=false;$('manual').value=value;$('manual').select();$('notice').textContent='Select and copy the results below.'}
+}
+$('copy').onclick=copyResult
+$('share').onclick=async()=>{
+ if(navigator.share)try{await navigator.share({text:resultText()});return}catch(e){if(e.name==='AbortError')return}
+ await copyResult()
+}
+function refresh(){
+cache[key]=state;try{localStorage.setItem(key,JSON.stringify(state))}catch{}
+let t=state.tries,win=t.includes(target),used={}
+done=win||t.length===6;locked=Array(target.length).fill('')
+$('old').innerHTML=t.map(s=>{let r=score(s);r.forEach((v,i)=>{if(v==='g')locked[i]='g';if(!used[s[i]]||'xyg'.indexOf(v)>'xyg'.indexOf(used[s[i]]))used[s[i]]=v});return tiles(s,r)}).join('')
+$('old').scrollTop=$('old').scrollHeight;draft=locked.map((v,i)=>v?target[i]:'')
+$('label').textContent=(isDaily?day.slice(5).split('-').reverse().join('/'):'Practice '+(n+1))+' · Try '+Math.min(6,t.length+Number(!done))+'/6'
+$('hint').textContent=state.hint?data[n][1]+(state.hint===2?'  •  '+answer.split(' ').map(w=>w[0]).join(' · '):''):''
+$('clue').hidden=done||state.hint===2;$('clue').textContent=state.hint?'Show initials':'✧ Hint'
+$("replay").hidden=!done||isDaily;$("controls").hidden=done;$('next').hidden=!done;$('next').textContent=isDaily?'Play a practice puzzle →':'Next puzzle →'
+$('results').hidden=!done;$('manual').hidden=true;$('notice').textContent=''
+$('streak').textContent=done&&isDaily&&win?'🔥 '+streakCount()+'-day streak':''
+$('end').textContent=done?data[n][0]:''
+$('keyboard').innerHTML=['QWERTYUIOP','ASDFGHJKL','ZXCVBNM'].map(row=>'<div class=keys>'+[...row].map(c=>'<button class="'+(used[c]||'')+'">'+c+'</button>').join('')+'</div>').join('')
+draw();if(done)$('msg').textContent=win?'Well done! ✦ Solved in '+t.length+'/6':'The answer was'
+}
+function draw(){$('board').innerHTML=done?'':tiles(draft,locked,draft.indexOf(''));$('msg').textContent=done?'':draft.includes('')?answer.split(' ').map(w=>w.length).join(' · ')+' letters':'Ready to check'}
+function input(c){
+if(done)return
+let j=draft.indexOf('')
+if(c==='Enter'){if(j>=0){$('msg').textContent='Fill all the tiles first';return}state.tries.push(draft.join(''));refresh();return}
+if(c==='Backspace'){for(let i=draft.length-1;i>=0;i--)if(!locked[i]&&draft[i]){draft[i]='';break}}
+else if(j>=0&&/^[A-Z]$/.test(c))draft[j]=c
+draw()
+}
+$('keyboard').onclick=e=>input(e.target.textContent)
+$('erase').onclick=()=>input('Backspace');$('check').onclick=()=>input('Enter')
+document.onkeydown=e=>{if(e.target.id==='manual'||e.ctrlKey||e.metaKey||e.altKey||e.target.tagName==='SELECT')return
+if(e.key==='Enter'&&(done||!draft.some((v,i)=>v&&!locked[i]))&&e.target.matches('button,summary'))return
+if(['Backspace','Enter'].includes(e.key)||/^[a-z]$/i.test(e.key)){e.preventDefault();input(e.key.length===1?e.key.toUpperCase():e.key)}}
+$('clue').onclick=()=>{let save=draft;state.hint++;refresh();draft=save;draw()}
+$('daily').onclick=()=>{start(today,true);rollover()};$('practice').onclick=()=>start((today+1)%23)
+$('pick').onchange=e=>{start(+e.target.value);e.target.blur()};$('next').onclick=()=>start((n+1)%23)
+$("replay").onclick=()=>{state={tries:[],hint:0};refresh()}
+start(today,true)
+function rollover(){if(isDaily&&new Date(Date.now()+7200000).toISOString().slice(0,10)!==day)location.reload()}
+setInterval(rollover,1000)
+document.addEventListener('visibilitychange',rollover)
+</script></html>
